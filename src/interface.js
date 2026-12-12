@@ -31,7 +31,9 @@ const tool = (id, title, glyph) =>
   icon(glyph) +
   '</button>';
 const medals = (n) =>
-  [1, 2, 3].map((i) => '<i class="' + (i <= n ? 'earned' : '') + '">' + icon('star') + '</i>').join('');
+  [1, 2, 3]
+    .map((i) => '<i class="' + (i <= n ? 'earned' : '') + '">' + icon('star') + '</i>')
+    .join('');
 const switchLine = (id, title, hint, value) =>
   '<label class="switchLine"><span><b>' +
   title +
@@ -77,7 +79,7 @@ export class Interface {
         <header class="mast">
           <button type="button" class="journal" data-act="log">${icon('book')}<span>${t.record}</span></button>
           <div class="tools">
-            <a class="tool" id="language" title="${t.lang}" aria-label="${t.lang}">${other.toUpperCase()}</a>
+            <a class="tool" id="language" title="${t.lang}" aria-label="${other.toUpperCase()} · ${t.lang}">${other.toUpperCase()}</a>
             ${tool('sound', t.mute, 'sound')}${tool('settings', t.settings, 'settings')}${tool('full', t.full, 'full')}
           </div>
         </header>
@@ -94,7 +96,7 @@ export class Interface {
             .map(
               (name, i) => `<button data-index="${i}" data-act="sector">
             <span class="orbit">${icon(routeGlyphs[i])}</span>
-            <span class="sectorName"><span class="station">${t.sector} 0${i + 1}</span><b>${name}</b>
+            <span class="sectorName"><span class="station">${t.sector} 0${i + 1}</span> <b>${name}</b>
             <span class="medals" id="medals${i}"></span></span></button>`
             )
             .join('')}
@@ -170,15 +172,9 @@ export class Interface {
       $('medals' + i).innerHTML = best
         ? medals(best.rank) + '<span>' + tally(best.score) + '</span>'
         : '';
-      button.setAttribute(
-        'aria-label',
-        t.sector +
-          ' ' +
-          (i + 1) +
-          ', ' +
-          t.names[i] +
-          (best ? ', ' + t.best + ' ' + tally(best.score) : '')
-      );
+      // The sector number, title and medal score already label this button.
+      if (best) button.setAttribute('aria-description', t.best + ' ' + tally(best.score));
+      else button.removeAttribute('aria-description');
     });
     this.root.dataset.sector = n;
     set('routeName', t.sector + ' 0' + (n + 1) + '   /   ' + t.names[n]);
@@ -314,7 +310,12 @@ export class Interface {
     const list = touch
       ? ['touch', 'keyboard', 'mouse', 'gamepad']
       : ['keyboard', 'mouse', 'touch', 'gamepad'];
-    const copy = { keyboard: t.moveHelp, mouse: t.mouseHelp, touch: t.touchHelp, gamepad: t.padHelp };
+    const copy = {
+      keyboard: t.moveHelp,
+      mouse: t.mouseHelp,
+      touch: t.touchHelp,
+      gamepad: t.padHelp,
+    };
     const tabs = list
       .map(
         (key, i) =>
