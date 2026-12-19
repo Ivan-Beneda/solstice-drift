@@ -87,3 +87,14 @@ A verified run in the keyboard test produces this response.
 ```
 
 The verifier checks whether the submitted controls reproduce a result. It cannot establish the player's identity or distinguish human inputs from an automated pilot. There is no leaderboard or server-side recording store. [records.js](../src/records.js) reads preferences and the best successful manual run per sector from local storage and reconstructs every stored result.
+
+
+## Independent duel flights
+
+[duel.js](../src/duel.js) runs an exhibition policy or a validated input stream against a fresh flight. It stores a bounded array of display samples indexed by integer tick, up to 4,741 samples in the eclipse sector. The current flight references this timeline only for presentation. Drones, damage, pickups and active projectiles have separate ownership. Completing the eclipse early freezes that pilot’s final score. If the player finishes first, the results compare both terminal scores. A duel rematch reuses the original rival even after setting a new best.
+
+[vista.js](../src/vista.js) projects the same recorded coordinates slightly ahead along the flight axis. Its second mesh reuses the Lark geometry. A separate transparent material draws the violet rim without writing to the depth buffer. The craft fades close to the pilot and a short trace follows the previous half-second of movement. Steady mode removes that trace and freezes the material’s moving bands.
+
+A direction cue describes exposure at the glider’s **current** position over the next 78 ticks. It checks impact bounds for gates and embers, skips hazards covered by an active roll or the damage grace period, and prioritises the nearest impact. It cannot guarantee that another hazard will leave the suggested lane free. Two pitched tones pan towards the suggested side. Neither the projection nor the guidance sends commands to the simulator.
+
+The after-flight trace samples the score each second and once at the exact final tick. Damage markers use the original event ticks. A solid path, dashed rival path, signed final difference and textual counts remain readable without distinguishing colours. The result graph is entirely local. The verifier still checks one normal version-1 recording.

@@ -1,4 +1,6 @@
 import './style.css';
+import './duel.css';
+import { FlightTrace, prepareRival, exposure } from './duel.js';
 import { createFlight, encode, decode, step, report, HZ } from './flight.ts';
 import { Vista } from './vista.js';
 import { exhibition } from './pilot.js';
@@ -77,12 +79,15 @@ class Arcade {
     });
     app.addEventListener('change', (e) => {
       if (e.target.id === 'import') this.importReplay(e.target);
+      if (e.target.id === 'rivalFile') this.importRival(e.target);
       if (e.target.dataset.setting === 'effects' || e.target.dataset.setting === 'audio')
         this.sound.effect({ kind: 'ui' });
     });
     app.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab' || !this.ui.panel) return;
-      const all = [...$('overlay').querySelectorAll('button:enabled,input:not([hidden]),select')];
+      const all = [
+        ...$('overlay').querySelectorAll('button:enabled,input:not([hidden]),select,summary'),
+      ];
       const first = all[0],
         last = all.at(-1);
       if (e.shiftKey && document.activeElement === first) {
@@ -148,6 +153,8 @@ class Arcade {
     this.ui.close();
     this.state = 'menu';
     this.mode = 'manual';
+    this.opponent = null;
+    this.ui.setRival(null);
     this.s = createFlight(this.sector);
     this.ui.mode('menu');
     this.controls.reset();
@@ -157,18 +164,24 @@ class Arcade {
     this.select(this.sector);
     this.last = 0;
   }
-  launch(mode = 'manual', recording = null) {
+  launch(mode = 'manual', recording = null, opponent = null) {
     this.ui.close();
-    this.select(recording?.sector ?? this.sector);
+    this.opponent = opponent;
+    this.trace = new FlightTrace(opponent);
+    this.select(opponent?.sector ?? recording?.sector ?? this.sector);
+    this.ui.setRival(opponent);
     this.inputs = '';
     this.recording = recording;
     this.mode = mode;
     this.s = createFlight(this.sector);
     this.hints = new Set();
+    this.warningTick = -1;
     this.controls.reset();
     this.view.reset();
     this.view.travel = 0;
     this.view.cover = 1;
+    this.view.rival = opponent;
+    this.view.manual = mode === 'manual';
     this.state = 'ready';
     this.ui.mode(this.state, mode);
     this.ui.refresh(this.s);
@@ -190,7 +203,7 @@ class Arcade {
     this.sound.effect({ kind: 'launch' });
   }
   restart() {
-    this.launch(this.mode, this.mode === 'replay' ? this.recording : null);
+    this.launch(this.mode, this.mode === 'replay' ? this.recording : null, this.opponent);
   }
   pause() {
     if (this.state !== 'run' && this.state !== 'ready') return;
@@ -242,6 +255,23 @@ class Arcade {
       }
     }
   }
+  async importRival(input) {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 32768) throw Error('Length');
+      const run = parseRecording(JSON.parse(await file.text()));
+      if (!input.isConnected) return;
+      if (!run.result.rank) throw Error('Unfinished');
+      const opponent = prepareRival(run.data.sector, 'file', run.data.inputs);
+      this.launch('manual', null, opponent);
+    } catch {
+      if (input.isConnected) {
+        $('rivalError').textContent = t.badRival;
+        input.value = '';
+      }
+    }
+  }
   async verify() {
     const note = $('checked'),
       button = $('overlay').querySelector('[data-act=verify]');
@@ -268,6 +298,26 @@ class Arcade {
     switch (act) {
       case 'sector':
         this.select(index);
+        break;
+      case 'duel':
+        this.ui.challenge(this.sector, this.saved[this.sector]);
+        break;
+      case 'race-pilot':
+        this.launch('manual', null, prepareRival(this.sector));
+        break;
+      case 'race-file':
+        $('rivalFile').click();
+        break;
+      case 'race-best':
+        if (this.saved[this.sector])
+          this.launch(
+            'manual',
+            null,
+            prepareRival(this.sector, 'best', this.saved[this.sector].data.inputs)
+          );
+        break;
+      case 'rematch':
+        this.restart();
         break;
       case 'start':
       case 'retry':
@@ -337,7 +387,7 @@ class Arcade {
       this.persistent = saveLocal('best' + this.sector, data);
     }
     this.ui.mode(this.state, this.mode);
-    this.ui.result(result, this.mode, personal, !!apiRoute());
+    this.ui.result(result, this.mode, personal, !!apiRoute(), this.trace);
   }
   tick() {
     const s = this.s;
@@ -349,6 +399,16 @@ class Arcade {
           : this.controls.read(s, this.settings.auto);
     this.inputs += encode(cmd);
     step(s, cmd);
+    this.trace.add(s);
+    // One directional pair per predicted impact. The event belongs to the
+    // presentation, so muting it can never affect the replay.
+    if (this.mode === 'manual' && s.result === 'flying') {
+      const cue = exposure(s);
+      if (cue && s.tick + cue.time > this.warningTick) {
+        this.warningTick = s.tick + cue.time;
+        this.sound.effect({ kind: 'direction', value: cue.dir });
+      }
+    }
     for (const e of s.events) {
       this.sound.effect(e);
       this.view.effect(e, s.tick);

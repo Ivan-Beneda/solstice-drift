@@ -1,4 +1,6 @@
 import { SECTORS, HZ, GLIDE, factor } from './flight.ts';
+import { signed, opponentName, duelMenu, analysis } from './comparison.js';
+import { exposure } from './duel.js';
 import { icon, logo } from './icons.js';
 const $ = (id) => document.getElementById(id);
 const routeGlyphs = ['wave', 'moon', 'eclipse'];
@@ -77,7 +79,8 @@ export class Interface {
     $('deck').innerHTML = `
       <section id="landing" aria-labelledby="wordmark">
         <header class="mast">
-          <button type="button" class="journal" data-act="log">${icon('book')}<span>${t.record}</span></button>
+          <div class="gameLinks"><button type="button" class="journal" data-act="log" title="${t.record}" aria-label="${t.record}">${icon('book')}<span>${t.record}</span></button>
+          <button type="button" id="duel" data-act="duel" aria-keyshortcuts="V" aria-label="${t.challenge}" title="${t.challenge}">${icon('duel')}<span>${t.duel}</span></button></div>
           <div class="tools">
             <a class="tool" id="language" title="${t.lang}" aria-label="${other.toUpperCase()} · ${t.lang}">${other.toUpperCase()}</a>
             ${tool('sound', t.mute, 'sound')}${tool('settings', t.settings, 'settings')}${tool('full', t.full, 'full')}
@@ -117,7 +120,8 @@ export class Interface {
           <div class="hudScore"><div class="tag">${t.score}</div><b id="score">00000</b></div>
           ${tool('pause', t.pause, 'pause')}
         </div>
-        <div id="chain"><b id="factor"></b><span id="combo"></span></div>
+        <div id="lead" hidden><span>${icon('duel')}<span id="rivalLabel"></span></span><b id="ahead"></b></div>
+        <div id="chain"><b id="factor"></b><span id="combo"></span><i aria-hidden="true"></i></div>
         <div id="tour" hidden></div>
         <div id="intro">
           <span class="smallCaps" id="flightName"></span><h2 id="brief"></h2>
@@ -126,6 +130,7 @@ export class Interface {
           <p id="tip"></p>
         </div>
         <div id="notice" role="status" hidden></div>
+        <div id="danger" hidden></div>
         <div id="badge" hidden>${icon('sun')}<span>${t.surge}</span><b id="charge"></b></div>
         <button type="button" id="roll" data-act="roll" aria-label="${t.roll}">
           <span class="spin">${icon('roll')}<span id="rollClock"></span></span><span class="rollText"><b>${t.roll}</b><small id="rollValue"></small></span>
@@ -135,6 +140,27 @@ export class Interface {
       <div id="toast" role="status" hidden></div>`;
     $('language').href = link.href;
     this.fullscreen();
+  }
+  setRival(rival) {
+    this.rival = rival;
+    this.root.dataset.rival = rival?.source ?? '';
+    $('lead').hidden = !rival;
+    $('lead').classList.remove('ahead');
+    $('danger').hidden = true;
+    if (rival) {
+      set('rivalLabel', opponentName(this.t, rival));
+      set('flightName', this.t.duel + '   /   ' + this.t.names[rival.sector]);
+      set('brief', this.t.mission[rival.sector]);
+    }
+  }
+  challenge(sector, best) {
+    const t = this.t;
+    this.dialog(
+      'challenge',
+      t.challenge,
+      duelMenu(t, sector, best),
+      t.sector + ' 0' + (sector + 1) + '   /   ' + t.names[sector]
+    );
   }
   fullscreen() {
     const button = $('full');
@@ -243,6 +269,16 @@ export class Interface {
     set('stageName', boss ? t.boss : t.names[s.sector]);
     set('time', clock(time));
     set('score', pad(s.score, 5));
+    if (this.rival) {
+      const other = this.rival.at(s.tick);
+      const delta = s.score - other.score;
+      set('ahead', signed(delta));
+      $('lead').classList.toggle('ahead', delta > 0);
+      $('lead').setAttribute(
+        'aria-label',
+        opponentName(t, this.rival) + ' ' + other.score + ' · ' + t.relative + ' ' + signed(delta)
+      );
+    }
     const progress = boss ? hp : (Math.floor(s.tick / 6) * 6) / course.ticks;
     if (this.lastProgress !== progress) $('distance').style.transform = 'scaleX(' + progress + ')';
     this.lastProgress = progress;
@@ -258,6 +294,9 @@ export class Interface {
     if (s.combo > 1) {
       set('factor', '×' + factor(s));
       set('combo', t.combo + ' ' + s.combo);
+      $('chain').style.setProperty('--remaining', String(Math.max(0, s.streak / 268)));
+      $('chain').classList.toggle('closing', s.streak < 65);
+      $('chain').title = t.chainTime + ' ' + this.seconds(s.streak) + ' s';
     }
     $('badge').hidden = !s.surge;
     if (s.surge) set('charge', this.seconds(s.surge) + ' s');
@@ -266,7 +305,18 @@ export class Interface {
     this.lastRoll = s.cooldown;
     $('roll').classList.toggle('charging', !!s.cooldown);
     set('rollClock', s.cooldown ? this.seconds(s.cooldown) : '');
-    set('rollValue', s.cooldown ? this.seconds(s.cooldown) + ' s' : t.readyRoll);
+    const risk = this.root.dataset.mode === 'manual' ? exposure(s) : null;
+    $('danger').hidden = !risk;
+    if (risk) {
+      const label = risk.kind === 'gap' ? t.warnGap : risk.roll ? t.warnRoll : t.warnFire;
+      $('danger').dataset.kind = risk.kind;
+      set('danger', (risk.dir < 0 ? '← ' : '') + label + (risk.dir > 0 ? ' →' : ''));
+    }
+    $('roll').classList.toggle('call', !!risk?.roll);
+    set(
+      'rollValue',
+      risk?.roll ? t.warnRoll : s.cooldown ? this.seconds(s.cooldown) + ' s' : t.readyRoll
+    );
     set('duty', boss ? (s.petals ? t.petals : t.core) : t.target);
     set(
       'counter',
@@ -295,7 +345,9 @@ export class Interface {
       </section>`;
     layer.hidden = false;
     layer.scrollTop = 0;
-    (layer.querySelector('.primary') || $('close')).focus({ preventScroll: true });
+    (layer.querySelector('.primary,[data-act=race-pilot]') || $('close')).focus({
+      preventScroll: true,
+    });
   }
   close() {
     if (!this.panel) return;
@@ -432,7 +484,7 @@ export class Interface {
       <footer>${btn('import', t.load, 'up', 'primary')}${btn('close', t.back, 'back')}</footer>`
     );
   }
-  result(stats, mode, personal, canCheck) {
+  result(stats, mode, personal, canCheck, trace) {
     const t = this.t;
     const won = stats.result === 'cleared';
     const title = won
@@ -450,8 +502,9 @@ export class Interface {
           : t.sector + ' 0' + (stats.sector + 1)) +
       '   /   ' +
       t.names[stats.sector];
-    const resume =
-      mode !== 'manual'
+    const resume = trace.rival
+      ? btn('rematch', t.replayDuel, 'duel', 'primary')
+      : mode !== 'manual'
         ? btn('retry', t.play, 'play', 'primary')
         : won && stats.sector < 2
           ? btn('next', t.next, 'right', 'primary')
@@ -471,6 +524,7 @@ export class Interface {
           <span>${t.gates}<b>${stats.passes}</b></span>
           <span>${t.time}<b>${clock(Math.floor(stats.tick / HZ))}</b></span>
         </div>
+        ${analysis(t, trace, stats)}
         <p class="quiet">${
           mode !== 'manual'
             ? t.keep

@@ -1,3 +1,4 @@
+import { exposure } from './duel.js';
 import { random } from './horizon.js';
 const { sin, cos, min, max, PI, hypot } = Math;
 const tau = 2 * PI;
@@ -116,7 +117,14 @@ export class LightShow {
       this.plume(start.x, start.y, (ex + start.x) / 2, (ey + start.y) / 2, size * 0.34, snow, 0.73);
       this.glow(start.x, start.y, size * 4.25, color, 0.86 * gain);
       this.glow(start.x, start.y, size * 1.39, snow);
-      this.line(start.x - size * 2.35, start.y, start.x + size * 2.35, start.y, tint(snow, 0.56), 1.25);
+      this.line(
+        start.x - size * 2.35,
+        start.y,
+        start.x + size * 2.35,
+        start.y,
+        tint(snow, 0.56),
+        1.25
+      );
       const tip = view.local(4.5 * side, 1.18, 2.012);
       const ref = view.local(4.5 * side, 1.18, 3.04);
       if (!menu || tip.x > this.w * 0.63)
@@ -136,7 +144,15 @@ export class LightShow {
       const pos = view.local(0, 0, 0);
       for (let i = 0; i < 5; i++) {
         const a = t * 0.009 + (i * tau) / 5;
-        this.arc(pos.x, pos.y, craftWidth * 0.6, tint(mint, 0.84 * sin(roll * PI)), 2.35, a, a + 0.74);
+        this.arc(
+          pos.x,
+          pos.y,
+          craftWidth * 0.6,
+          tint(mint, 0.84 * sin(roll * PI)),
+          2.35,
+          a,
+          a + 0.74
+        );
       }
     }
   }
@@ -288,7 +304,14 @@ export class LightShow {
             const dx = cos(t) * len,
               dy = sin(t) * len;
             const f0 = 0.34 + k * 0.64;
-            this.line(x + dx * f0, y + dy * f0, x + dx, y + dy, tint(i % 3 ? honey : snow, 1 - k), 2.6);
+            this.line(
+              x + dx * f0,
+              y + dy * f0,
+              x + dx,
+              y + dy,
+              tint(i % 3 ? honey : snow, 1 - k),
+              2.6
+            );
           }
           c.globalCompositeOperation = 'source-over';
         }
@@ -319,6 +342,73 @@ export class LightShow {
       }
     }
   }
+
+  companion(view, s, span) {
+    if (!view.echo.visible) return;
+    const pos = view.rival.at(s.tick);
+    const target = view.rivalProjection(pos);
+    const opacity = view.echo.material.uniforms.opacity.value;
+    const tint = '#d7bdff';
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    this.glow(target.x, target.y, span * 0.3, '#9b69f8', 0.22);
+    if (!view.settings.steady) {
+      // Plot the preceding half-second of the other flight in the same lane.
+      let prev = target;
+      for (let j = 2; j <= 30 && j <= s.tick; j += 2) {
+        const past = view.rival.at(s.tick - j);
+        const point = view.rivalProjection(past);
+        ctx.globalAlpha = opacity * 0.75 * (1 - j / 32);
+        const offset = span * (0.055 + j * 0.006);
+        this.line(
+          prev.x,
+          prev.y + offset - 0.012 * span,
+          point.x,
+          point.y + offset,
+          tint,
+          Math.max(1, span * 0.027 * (1 - j / 32))
+        );
+        prev = point;
+      }
+    }
+    const w = Math.min(13, Math.max(6, span * 0.069)),
+      y = target.y - Math.max(10, span * 0.13);
+    const lock = view.project(s.kites.find((k) => k.id === s.locked) || { x: s.x, y: s.y, d: 532 });
+    if (hypot(lock.x - target.x, lock.y - y) < Math.max(32, lock.r * 1.52)) {
+      ctx.restore();
+      return;
+    }
+    ctx.globalAlpha = opacity;
+    for (const dir of [-1, 1]) {
+      this.line(target.x + w * dir, y - w * 0.63, target.x, y, '#2c1742ea', 5.5);
+      this.line(target.x + w * dir, y - w * 0.63, target.x, y, tint, 2.4);
+    }
+    ctx.restore();
+  }
+
+  threat(view, s, span) {
+    const threat = exposure(s);
+    if (!threat) return;
+    const { x, y } = view.project({ x: s.x, y: s.y, d: 0 });
+    const ctx = this.ctx;
+    const extent = max(25, min(78, span * 0.326));
+    const amber = threat.kind === 'gap' ? '#81fffc' : '#ffb16b';
+    const ink = '#100d2ae0';
+    ctx.save();
+    const arc = threat.dir > 0 ? 0 : PI;
+    this.arc(x, y, extent, ink, 5.5, arc - 0.74, arc + 0.74);
+    const fill = (0.74 * threat.time) / 78;
+    this.arc(x, y, extent, amber, 2.9, arc - fill, arc + fill);
+    const dir = threat.dir,
+      r = extent + 11;
+    for (const sy of [-1, 1]) {
+      this.line(x + dir * r, y + sy * 7, x + dir * (r + 6), y, ink, 6);
+      this.line(x + dir * r, y + sy * 7, x + dir * (r + 6), y, amber, 3);
+    }
+    ctx.restore();
+  }
+
   draw(view, s, menu, t, craftWidth, roll) {
     const c = this.ctx,
       w = this.w,
@@ -344,10 +434,12 @@ export class LightShow {
     }
     if (!menu) {
       for (const o of s.currents) if (o.kind === 'gap') this.gate(view, o);
-      this.aim(view, s, t);
+      this.companion(view, s, craftWidth);
+      this.aim(view, s, view.settings.steady ? 0 : t);
       this.particles(view, s);
     }
     this.tail(view, s, menu, t, craftWidth, roll);
+    if (!menu && view.manual) this.threat(view, s, craftWidth);
     if (view.touch && view.finger && !menu) {
       const { x, y, dx, dy } = view.finger;
       const f = min(1, 34 / max(1, hypot(dx, dy)));

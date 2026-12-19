@@ -15,6 +15,16 @@ Vyber si sektor a stlač **Začať let**. Čas začne plynúť až pri prvom poh
 
 Na mobile môžeš začať ťahať aj pod klzákom, aby si si prstom nezakrýval výhľad. Na klávesnici stlač **R** počas pauzy alebo po dolete, ak chceš začať odznova. Strata zamerania okna, prepnutie karty alebo prerušenie dotyku systémom pozastaví let.
 
+### Duel
+
+V hlavnej ponuke stlač **V** alebo ťukni na **Duel**. Vyber ukážkového pilota, svoj rekord alebo úspešný let zo súboru JSON. Fialový klzák ukazuje pohyb súpera v druhom letovom pruhu. Kladné číslo pod štítom znamená, že vedieš. Súper má vlastných nepriateľov aj štít. Vyhráš, keď splníš úlohu a získaš viac bodov než súper.
+
+Zmenšujúci sa oblúk pri krídle ukazuje, že na terajšej pozícii ti hrozí zásah. Modrá šípka smeruje do brány, oranžová preč od strely. Klesajúce tóny znamenajú doľava a stúpajúce doprava. Ak sa rozsvieti ovládanie výkrutu, môžeš uhnúť aj výkrutom. Pri sérii úspešných zásahov ukazuje tenká čiara pod násobičom čas do konca série.
+
+Po dolete si pozri graf. Plná čiara je tvoja, prerušovaná patrí súperovi a zvislé oranžové čiarky označujú zásahy do štítu. Pri sólovom lete rozbaľ **Vývoj skóre**.
+
+![Porovnanie so súperom a zásahy do štítu](comparison.webp)
+
 ### Ako prejsť sektory
 
 | Sektor | Úloha | Čas | Zlato |
@@ -37,6 +47,14 @@ V **Nastaveniach** zapni automatické pulzy alebo pokojnú kameru. Hudbu a efekt
 Po dolete si môžeš záznam prehrať alebo stiahnuť ako súbor JSON. V **Letovom denníku** ho znova načítaš. Prehrávanie aj ukážka zachovajú tvoje osobné rekordy. Tlačidlo **Overiť záznam** na podporovaných stránkach odošle verziu záznamu, číslo sektora a priebeh ovládania na ten istý server.
 
 ## English
+
+### Duel and flight cues
+
+Press **V** or choose **Duel** on the title screen. Pick the exhibition pilot, your best flight or a successful JSON recording. The violet glider shows the rival’s movements in a separate lane. A positive number below your shield means you are ahead. You still need to complete the mission before the final comparison.
+
+A shrinking arc near the wing warns that your present lane is exposed. Blue arrows point toward a gate and orange arrows away from a projectile. Two descending notes suggest left and two rising notes suggest right. A lit roll button means a roll is available in time. The bar under your chain measures how long the multiplier remains active.
+
+On the results page, follow your solid score line, the rival’s dashed line and the orange shield-hit marks. Expand **Score over time** to inspect an ordinary solo flight.
 
 Choose a sector and press **Start flight**. The timer waits for movement, a pulse or a roll. **How to play** includes instructions for each input device and a **Demo flight**.
 

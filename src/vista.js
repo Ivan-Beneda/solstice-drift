@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { paint, worlds, horizon, random } from './horizon.js';
 import { Landscape, rgb } from './scenery.js';
-import { makeLark, makeDial } from './glider.js';
+import { makeLark, makeDial, makeEcho } from './glider.js';
 import { Garden } from './flora.js';
 import { LightShow } from './lights.js';
 import { ROLL, SECTORS } from './flight.ts';
@@ -93,7 +93,9 @@ export class Vista {
     this.scene = new THREE.Scene();
     this.lark = lark;
     this.dial = dial;
-    this.scene.add(lark, dial);
+    this.echo = makeEcho(lark.geometry);
+    this.rival = null;
+    this.scene.add(lark, dial, this.echo);
     this.sky = document.createElement('canvas');
     this.skyTex = new THREE.CanvasTexture(this.sky);
     this.skyTex.colorSpace = THREE.SRGBColorSpace;
@@ -149,8 +151,19 @@ export class Vista {
     const { width: w, height: h } = this;
     const quality = this.settings.quality;
     const base =
-      quality === 'sharp' ? 1.35 : quality === 'eco' ? (this.lightweight ? 0.46 : 0.73) : this.autoScale;
-    const ratio = min(devicePixelRatio * base, base * 1.35, Math.sqrt(2350000 / (w * h)) * base, 1.9);
+      quality === 'sharp'
+        ? 1.35
+        : quality === 'eco'
+          ? this.lightweight
+            ? 0.46
+            : 0.73
+          : this.autoScale;
+    const ratio = min(
+      devicePixelRatio * base,
+      base * 1.35,
+      Math.sqrt(2350000 / (w * h)) * base,
+      1.9
+    );
     const width = Math.max(1, Math.round(w * ratio)),
       height = Math.max(1, Math.round(h * ratio));
     if (this.canvas.width !== width || this.canvas.height !== height)
@@ -165,7 +178,8 @@ export class Vista {
     const time = this.timing.sort((a, b) => a - b)[16];
     this.timing.length = 0;
     const scale = this.autoScale;
-    this.autoScale = time > 34 ? max(0.46, scale * 0.78) : time < 17.5 ? min(1, scale + 0.065) : scale;
+    this.autoScale =
+      time > 34 ? max(0.46, scale * 0.78) : time < 17.5 ? min(1, scale + 0.065) : scale;
     if (scale !== this.autoScale) this.pixelSize();
   }
   // Coordinates use a fixed logical flight envelope on every aspect ratio.
@@ -185,6 +199,11 @@ export class Vista {
       r: min(w * 0.091, h * 0.119) * (0.95 - 0.63 * k) * (floret[o.kind] ?? 1),
     };
   }
+  rivalProjection(o) {
+    // Draw the other lane a short distance ahead. Preserve the exact tick
+    // and recorded control positions even on identical opening lines.
+    return this.project({ x: o.x, y: o.y, d: 287 });
+  }
   locate(out, x, y, z) {
     const s = (2 * tan * z) / this.height;
     out.set((x - 0.5 * this.width) * s, (0.5 * this.height - y) * s, -z);
@@ -195,6 +214,8 @@ export class Vista {
     return { x: (0.5 + 0.5 * this.v.x) * this.width, y: (0.5 - 0.5 * this.v.y) * this.height };
   }
   reset() {
+    this.rival = null;
+    this.echo.visible = false;
     this.lights.reset();
     this.timing.length = 0;
   }
@@ -233,7 +254,11 @@ export class Vista {
     if (!w || !h || this.sector < 0) return;
     const steady = settings.steady;
     const s = state;
-    this.cover = steady ? (menu ? 1 : 0) : min(1, max(0, this.cover + ((menu ? 1 : -1) * ms) / 680));
+    this.cover = steady
+      ? menu
+        ? 1
+        : 0
+      : min(1, max(0, this.cover + ((menu ? 1 : -1) * ms) / 680));
     const cover = ease(this.cover);
     const dt = menu && steady ? 0 : ms;
     this.clock += dt;
@@ -279,8 +304,11 @@ export class Vista {
     lark.rotation.set(
       mix(0.167 + s.vy * 0.005, 0.494, cover),
       mix(-s.vx * 0.008, portrait ? 0.32 : 0.383, cover),
-      mix(-s.vx * 0.025 - (steady ? 0 : ease(roll) * s.side * 2 * PI), portrait ? 0.175 : 0.247, cover) +
-        (steady ? 0 : sin(t * 0.0012) * 0.042),
+      mix(
+        -s.vx * 0.025 - (steady ? 0 : ease(roll) * s.side * 2 * PI),
+        portrait ? 0.175 : 0.247,
+        cover
+      ) + (steady ? 0 : sin(t * 0.0012) * 0.042),
       'YXZ'
     );
     const uniforms = lark.material.uniforms;
@@ -288,6 +316,23 @@ export class Vista {
     uniforms.flash.value =
       !menu && s.roll ? 0.31 : !menu && s.invincible ? 0.12 + 0.11 * sin(t * 0.022) : 0;
     lark.updateMatrixWorld(true);
+    this.echo.visible = false;
+    if (!menu && this.rival && cover < 0.4 && s.tick > 0 && s.tick <= this.rival.result.tick) {
+      const o = this.rival.at(s.tick);
+      const pos = this.rivalProjection(o);
+      const separation = Math.hypot(pos.x - x, pos.y - y);
+      const alpha = min(0.91, separation / (craftWidth * 0.29)) * (1 - cover / 0.4);
+      // Fade the projection on crossing trajectories to keep the pilot readable.
+      const ghost = this.echo,
+        eyeDepth = pos.depth;
+      this.locate(ghost.position, pos.x, pos.y, eyeDepth);
+      ghost.scale.setScalar((uniform * 0.63 * eyeDepth) / depth);
+      const twist = steady || !o.roll ? 0 : ease(1 - o.roll / ROLL) * o.side * 2 * PI;
+      ghost.rotation.set(0.167 + o.vy * 0.005, -o.vx * 0.008, -o.vx * 0.025 - twist, 'YXZ');
+      ghost.visible = alpha > 0.08;
+      ghost.material.uniforms.phase.value = steady ? 0 : s.tick / 60;
+      ghost.material.uniforms.opacity.value = alpha;
+    }
 
     this.garden.reset();
     if (!menu) {

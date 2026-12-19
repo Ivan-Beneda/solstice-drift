@@ -1,4 +1,6 @@
 const drawings = {
+  duel: '<path d="M1 22 7 6l6 16-6-4-6 4ZM12 8l5-6 6 16-6-4-2 2M7 12v4M17 8v3" />',
+  report: '<path d="M3 19V5m0 14h18M6 14l5-5 4 3 6-7"/>',
   sound: '<path d="M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 010 8 M19 5a10 10 0 010 14"/>',
   mute: '<path d="M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M16 15l6-6"/>',
   settings:

@@ -113,7 +113,8 @@ export class Soundscape {
   }
   beat(boss) {
     const ctx = this.ctx;
-    if (!ctx || !this.enabled || !this.running || !this.musicVolume || ctx.state !== 'running') return;
+    if (!ctx || !this.enabled || !this.running || !this.musicVolume || ctx.state !== 'running')
+      return;
     if (this.next < ctx.currentTime - 0.15) this.next = ctx.currentTime;
     const n = this.sector;
     const dt = 15 / [108, 116, boss ? 134 : 121][n];
@@ -151,6 +152,14 @@ export class Soundscape {
     const play = (a, b, v, len, delay = 0, type = 'sine', balance = pan, attack = 0.006) =>
       this.note(this.fx, a, b, v, len, delay, type, balance, attack);
     switch (e.kind) {
+      case 'direction': {
+        // Pitch contour survives mono output. Left descends and right rises.
+        const first = e.value < 0 ? 880 : 587;
+        const second = e.value < 0 ? 587 : 880;
+        play(first, first, 0.089, 0.15, 0, 'triangle', e.value * 0.72);
+        play(second, second, 0.102, 0.18, 0.095, 'triangle', e.value * 0.72);
+        break;
+      }
       case 'ui':
         play(576, 884, 0.134, 0.102);
         break;
@@ -183,7 +192,9 @@ export class Soundscape {
       case 'leaf':
       case 'evade':
       case 'pass':
-        [0, 7, 12].forEach((m, i) => play(frequency(69 + m), frequency(69 + m), 0.113, 0.42, i * 0.054));
+        [0, 7, 12].forEach((m, i) =>
+          play(frequency(69 + m), frequency(69 + m), 0.113, 0.42, i * 0.054)
+        );
         break;
       case 'open':
       case 'finish':

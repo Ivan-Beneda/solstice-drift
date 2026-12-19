@@ -14,7 +14,10 @@ before(async () => {
   }
   browser = await chromium.launch({
     channel: process.env.CHANNEL || undefined,
-    args: ['--enable-unsafe-swiftshader', ...(process.env.SOFTWARE ? ['--use-angle=swiftshader'] : [])],
+    args: [
+      '--enable-unsafe-swiftshader',
+      ...(process.env.SOFTWARE ? ['--use-angle=swiftshader'] : []),
+    ],
     timeout: 90000,
   });
 });
@@ -43,7 +46,8 @@ async function withPage(run, { width = 1100, height = 760, touch = false, virtua
   const el = (sel) => page.locator(sel);
   const state = () => el('#app').getAttribute('data-state');
   const action = (id) => el('[data-act="' + id + '"]:visible').first();
-  const click = (id) => (virtual ? action(id).evaluate((node) => node.click()) : action(id).click());
+  const click = (id) =>
+    virtual ? action(id).evaluate((node) => node.click()) : action(id).click();
   const text = (sel) => el(sel).innerText();
   const go = async (lang = 'en') => {
     await page.goto(base + '?lang=' + lang, { waitUntil: 'domcontentloaded' });
@@ -71,7 +75,12 @@ async function withPage(run, { width = 1100, height = 760, touch = false, virtua
           callbacks.forEach((callback) => callback(clock));
         }
       };
-      for (const key of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+      for (const key of [
+        'drawArrays',
+        'drawElements',
+        'drawArraysInstanced',
+        'drawElementsInstanced',
+      ]) {
         const method = WebGL2RenderingContext.prototype[key];
         WebGL2RenderingContext.prototype[key] = function (...args) {
           if (frame < 4 || frame % 12 === 0) return method.apply(this, args);
@@ -130,7 +139,9 @@ test('A complete keyboard run, four gates, local best, score verification, expor
         shield: 3,
         record: 13,
       });
-      const check = page.waitForResponse((r) => r.url().endsWith(remote ? '/api/solstice' : '/api/lab'));
+      const check = page.waitForResponse((r) =>
+        r.url().endsWith(remote ? '/api/solstice' : '/api/lab')
+      );
       await click('verify');
       assert.equal((await check).status(), 200);
       await page.waitForFunction(
@@ -157,9 +168,13 @@ test('A complete keyboard run, four gates, local best, score verification, expor
         { polling: 100 }
       );
       await el('#import').setInputFiles(capture);
-      await page.waitForFunction(() => document.getElementById('app').dataset.mode === 'replay', null, {
-        polling: 100,
-      });
+      await page.waitForFunction(
+        () => document.getElementById('app').dataset.mode === 'replay',
+        null,
+        {
+          polling: 100,
+        }
+      );
       await frames(291);
       assert.equal(await state(), 'result');
       assert.equal(await text('#score'), '10740');
@@ -250,7 +265,10 @@ test('Slovak layouts, settings, help, actual rendered flight, pause and automati
           const r = e.getBoundingClientRect();
           return (
             r.width &&
-            (r.x < -0.5 || r.y < -0.5 || r.right > bounds.right + 0.5 || r.bottom > bounds.bottom + 0.5)
+            (r.x < -0.5 ||
+              r.y < -0.5 ||
+              r.right > bounds.right + 0.5 ||
+              r.bottom > bounds.bottom + 0.5)
           );
         });
         return [
@@ -348,7 +366,10 @@ test('Mouse and standard gamepad start flights and a disconnect pauses the clock
         mapping: 'standard',
         connected: true,
         axes: [0, 0],
-        buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 0, value: i === 0 ? 1 : 0 })),
+        buttons: Array.from({ length: 16 }, (_, i) => ({
+          pressed: i === 0,
+          value: i === 0 ? 1 : 0,
+        })),
       };
     });
     await page.waitForFunction(() => Number(document.getElementById('score').textContent) > 0);
@@ -364,7 +385,10 @@ if (!remote)
       assert.equal((await fetch(base + prefix)).status, 200);
       const model = await fetch(base + prefix + 'lark.glb');
       assert.equal(model.headers.get('content-type'), 'model/gltf-binary');
-      assert.equal((await model.arrayBuffer()).byteLength, (await readFile('art/lark.glb')).byteLength);
+      assert.equal(
+        (await model.arrayBuffer()).byteLength,
+        (await readFile('art/lark.glb')).byteLength
+      );
     }
     const submit = (body, type = 'application/json') =>
       fetch(base + 'api/lab', {
@@ -420,7 +444,9 @@ if (!remote)
         await child.locator('html[lang=en] body[data-ready=true]').waitFor();
         await child.locator('#demo').click();
         await child.locator('#app[data-state=run]').waitFor();
-        await page.locator('iframe').evaluate((f) => f.contentWindow.dispatchEvent(new Event('blur')));
+        await page
+          .locator('iframe')
+          .evaluate((f) => f.contentWindow.dispatchEvent(new Event('blur')));
         await child.locator('#app[data-state=pause]').waitFor();
         const response = await page.request.post(base + 'api/solstice', {
           data: { v: 1, sector: 0, inputs: '??' },
@@ -472,4 +498,140 @@ test('A 320 px English touch screen supports every sector, settings, help and re
       assert.equal(await state(), 'menu');
     },
     { width: 320, height: 560, touch: true }
+  ));
+
+test('A complete duel submits only the manual route, then a best or imported file can lead the same course', () =>
+  withPage(
+    async ({ page, el, go, state, text, click, file, frames }) => {
+      await go('en');
+      await click('sound');
+      await page.keyboard.press('v');
+      assert.equal(await el('[data-act=race-best]').isDisabled(), true);
+      await click('race-pilot');
+      assert.equal(await state(), 'ready');
+      assert.equal(await el('#app').getAttribute('data-rival'), 'pilot');
+      assert.equal(await el('#lead').isVisible(), true);
+      await page.keyboard.down('Space');
+      await frames(1);
+      let frame = 0;
+      const to = async (n) => {
+        await frames(n - frame);
+        frame = n;
+      };
+      await to(45);
+      assert.notEqual(await text('#ahead'), '±0');
+      await page.keyboard.press('p');
+      await page.keyboard.up('Space');
+      const lead = await text('#ahead');
+      await frames(8);
+      assert.equal(await text('#ahead'), lead);
+      await click('resume');
+      await frames(1);
+      await page.keyboard.down('Space');
+      for (const [tick, key] of [
+        [1044, 'd'],
+        [1176, 'a'],
+        [1884, 'a'],
+        [2004, 'd'],
+        [2448, 'd'],
+        [2568, 'a'],
+      ]) {
+        await to(tick / 12);
+        await page.keyboard.down(key);
+        await to(tick / 12 + 2);
+        await page.keyboard.up(key);
+      }
+      await to(290);
+      await page.keyboard.up('Space');
+      assert.equal(await state(), 'result');
+      assert.equal(await el('#report polyline').count(), 2);
+      assert.equal(await el('#report').evaluate((x) => x.open), true);
+      const own = await file('save');
+      const data = JSON.parse(own.buffer);
+      assert.equal(handle(data).result, 'cleared');
+      assert.equal(handle(data).score, 10740);
+      const incoming = page.waitForRequest((r) => r.method() === 'POST');
+      const verified = page.waitForResponse((r) =>
+        r.url().endsWith(remote ? '/api/solstice' : '/api/lab')
+      );
+      await click('verify');
+      assert.deepEqual((await incoming).postDataJSON(), data);
+      assert.equal((await verified).status(), 200);
+      assert.deepEqual(
+        await page.evaluate(() => JSON.parse(localStorage.getItem('solstice-drift.best0'))),
+        data
+      );
+      await click('rematch');
+      assert.equal(await text('#ahead'), '±0');
+      await click('pause');
+      await click('menu');
+      await click('duel');
+      await click('race-best');
+      assert.equal(await el('#app').getAttribute('data-rival'), 'best');
+      await click('pause');
+      await click('menu');
+      await click('duel');
+      await el('#rivalFile').setInputFiles({
+        name: 'bad.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('{"v":1,"sector":0,"inputs":"AA"}'),
+      });
+      await page.waitForFunction(
+        () => document.querySelector('#rivalError').textContent.length > 0,
+        undefined,
+        { polling: 100 }
+      );
+      assert.equal(await state(), 'menu');
+      await el('#rivalFile').setInputFiles(own);
+      await page.waitForFunction(
+        () => document.getElementById('app').dataset.rival === 'file',
+        null,
+        { polling: 100 }
+      );
+      await page.keyboard.down('Space');
+      await frames(11);
+      await page.keyboard.up('Space');
+      assert.equal(await text('#ahead'), '±0');
+      await click('pause');
+      await click('menu');
+      await click('start');
+      assert.equal(await el('#lead').isVisible(), false);
+      assert.equal(await el('#app').getAttribute('data-rival'), '');
+    },
+    { virtual: true, width: 890, height: 620 }
+  ));
+
+test('A narrow touch duel supports the title controls, flight, pause and restart', () =>
+  withPage(
+    async ({ page, el, go, state }) => {
+      await go('sk');
+      await el('#duel').tap();
+      for (const [width, height] of [
+        [320, 438],
+        [390, 824],
+        [825, 390],
+        [320, 640],
+      ]) {
+        await page.setViewportSize({ width, height });
+        assert.equal(
+          await el('#overlay').evaluate((x) => x.scrollWidth <= x.clientWidth + 1),
+          true
+        );
+      }
+      await el('[data-act=race-pilot]').tap();
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: 130, y: 491, id: 5 }],
+      });
+      await page.waitForFunction(() => document.getElementById('ahead').textContent !== '±0');
+      assert.equal(await state(), 'run');
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await el('#pause').tap();
+      await el('[data-act=restart]').tap();
+      assert.equal(await state(), 'ready');
+      assert.equal(await el('#app').getAttribute('data-rival'), 'pilot');
+      await cdp.detach();
+    },
+    { width: 320, height: 640, touch: true }
   ));

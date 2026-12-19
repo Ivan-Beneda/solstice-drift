@@ -16,6 +16,22 @@ Open **Flight log** to watch your best runs or load a recording. The game saves 
 
 [![Polar Lagoon in play](docs/lagoon.webp)](docs/lagoon.webp)
 
+## Duel
+
+Choose **Duel** beside the flight log or press **V**. Race the exhibition pilot, try to beat your best route in the current sector or load someone else’s successful JSON flight. The imported file picks its own sector. Each pilot has a separate swarm, shield and score. The violet projection cannot take a pickup, block a pulse or damage your craft.
+
+![Two simultaneous flights above Coral Narrows](docs/duel-flight.webp)
+
+The signed number below the shield compares your score to the rival at the same tick. A win requires both a completed mission and a higher final score. At the end, compare the curves, see where the shield was hit and try a rematch. Any manual flight can still set a personal best. Verification uses only your own recording.
+
+[Choose a rival](docs/duel.webp) · [Duel on a phone](docs/rival-mobile.webp) · [Compare scores](docs/comparison.webp) · [Dodge cue](docs/threat.webp)
+
+## Design references
+
+- [Forza’s explanation of training ghosts](https://support.forza.net/hc/en-us/articles/360005424113-FM7-Rivals-and-Leaderboards) informed the repeatable opponent. Solstice compares points on separate swarms using the same mission clock.
+- [Housemarque’s description of Returnal](https://housemarque.com/games/returnal) and [PlayStation’s hands-on account](https://blog.playstation.com/?p=347769) informed the emphasis on reading projectile patterns while moving. Here the glider displays an escape arrow and a shrinking arc for approaching hazards.
+- [Xbox Accessibility Guideline 103](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/103) informed redundant feedback. The arrow remains available with effects muted. The warning’s pitch contour works in mono. The opponent is differentiated by its shape marker, material and dashed score curve. References reviewed on 18 December 2026.
+
 ## Run locally
 
 Use Node.js 24 or newer, npm and a browser with WebGL 2.

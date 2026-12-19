@@ -103,6 +103,11 @@ export class Controls {
       g.restart();
       return;
     }
+    if (!g.ui.panel && g.state === 'menu' && e.code === 'KeyV' && !e.repeat) {
+      e.preventDefault();
+      g.press('duel');
+      return;
+    }
     if (g.ui.panel || !this.allowed() || !keys.has(e.code)) return;
     if (e.code === 'Space' && e.target.closest?.('button')) return;
     e.preventDefault();

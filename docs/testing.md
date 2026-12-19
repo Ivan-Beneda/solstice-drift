@@ -44,7 +44,13 @@ The eight local scenarios in [browser.mjs](../tests/browser.mjs) exercise the fo
 7. Resize a same-origin frame down to 320 px. Switch from Slovak to English, start a flight and pause on focus loss.
 8. Check the three English sector descriptions for overlap on a 320 px screen. Exercise touch settings, help and recovery after a cancelled gesture.
 
-The two long-flight tests advance a virtual animation clock in 200 ms increments and skip some GPU draws. Every simulation tick and input is still processed. Other browser interactions use the normal animation loop. Touch and gamepad coverage is emulated. Physical devices, browser-specific audio policies and fullscreen permissions still merit separate checks.
+The long-flight tests advance a virtual animation clock in 200 ms increments and skip some GPU draws. Every simulation tick and input is still processed. Other browser interactions use the normal animation loop. Touch and gamepad coverage is emulated. Physical devices, browser-specific audio policies and fullscreen permissions still merit separate checks.
+
+## Duel checks
+
+The [duel tests](../tests/duel.test.mjs) compare a separately simulated exhibition to the opponent at every tick in all three sectors. They reject invalid or incomplete challengers, compare impact warnings against the simulation’s strict and inclusive boundaries, and check the warning pitch order and mute switches.
+
+In Edge the keyboard duel goes through a complete 3,480-tick flight with a pause, then posts its own controls to the local HTTP verifier. It also checks a rematch, a saved rival, a damaged rival, an imported flight and a return to solo play. A separate real-time touch case checks the small-screen menu and restart. Directional audio tests inspect scheduled notes and pan values. Physical speakers, headphones and human reaction times are outside their scope.
 
 ## Hosted copy
 
@@ -58,6 +64,6 @@ The browser harness reports unhandled page errors and unexpected off-origin HTTP
 
 ## Visual review
 
-Review the [title](title.webp), [first flight](preview.webp), [lagoon](lagoon.webp), [eclipse](eclipse.webp) and [portrait controls](phone.webp) at their intended sizes. The reference captures use Sharp graphics. Check that the two language choices remain readable, the flight ring follows its drone, the shield indicator loses a segment on contact and a touch roll shows the time to recharge.
+Review the [title](title.webp), [first flight](preview.webp), [lagoon](lagoon.webp), [eclipse](eclipse.webp) and [portrait controls](phone.webp) at their intended sizes. The original sector examples use Sharp graphics. The [duel](duel-flight.webp), [comparison](comparison.webp) and [touch warning](threat.webp) were captured in a fresh Edge context with automated input and a controlled animation clock. Check that the two language choices remain readable, the flight ring follows its drone, the shield indicator loses a segment on contact and a touch roll shows the time to recharge.
 
 For a quick manual check, run a demo with sound on. Pause while the sky is moving, adjust music and effects separately, then resume. Switch the camera setting and repeat the same roll. Toggle the browser's reduced-motion preference in a fresh context to test the default.
